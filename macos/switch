@@ -9,4 +9,24 @@ case "$1" in
   windows) target=144 ;;
   *) exit 2 ;;
 esac
-exec ./m1ddc display "$id" set input-alt "$target"
+./m1ddc display "$id" set input-alt "$target" || exit $?
+
+# Only notify an explicitly linked LANHub profile, after a successful DDC write.
+notify_lanhub() {
+  setopt localoptions extendedglob
+  local profile="${LANHUB_HOME:-$HOME/Library/Application Support/LANHub}" tmp
+  [[ "$profile" == /* && -d "$profile" && -O "$profile" && ! -L "$profile" ]] || return
+  [[ $(/usr/bin/stat -f %Lp "$profile") == 700 ]] || return
+  local marker="$profile/input-follow-lg" grant="$profile/input-share.json" out="$profile/input-target"
+  [[ -f "$marker" && ! -L "$marker" && -f "$grant" && ! -L "$grant" ]] || return
+  [[ $(/usr/bin/stat -f %z "$marker") -le 64 && "$(<"$marker")" == [[:space:]]#mac[[:space:]]# ]] || return
+  [[ ! -L "$out" && ( ! -e "$out" || -f "$out" ) ]] || return
+  tmp=$(/usr/bin/mktemp "$profile/.input-target.XXXXXXXX") || return
+  {
+    print -rn -- "$1" > "$tmp" && /bin/mv -f "$tmp" "$out"
+  } always {
+    [[ ! -e "$tmp" ]] || /bin/unlink "$tmp"
+  }
+}
+notify_lanhub "$1" 2>/dev/null
+exit 0

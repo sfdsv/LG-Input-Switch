@@ -1,6 +1,6 @@
 # LG Input Switch
 
-两台电脑各用自己的键盘，经视频线控制同一台 LG 显示器。无需局域网、SSH 或另一台电脑上的服务。只切换画面，键盘和鼠标仍连接原电脑。
+两台电脑各用自己的键盘，经视频线控制同一台 LG 显示器。单独切换画面无需局域网、SSH 或另一台电脑上的服务。两台电脑都开启 LANHub 键鼠共享后，还可以让键鼠跟随画面切换。
 
 | 目标 | Mac 键盘 | Windows 键盘 | LG input-alt |
 | --- | --- | --- | --- |
@@ -8,6 +8,20 @@
 | HDMI 1 · Windows | Control + Option + 2 | Ctrl + Alt + 2 | 144 |
 
 按键使用主键盘数字行。两个快捷键分别指定输入源。LG 私有 DDC/CI 指令使用源地址 0x50 和 VCP 0xF4，标准输入源回读在实测时始终为 15，不能据此判断切换成功。请先开启显示器的 DDC/CI，并保留实体按键作为恢复手段。
+
+## 可选的 LANHub 联动
+
+两套键鼠保持原来的连接方式。请使用支持键鼠共享与 LG 联动的 LANHub，在两端分别配对并在「我的设备」中启用键鼠共享。联动需要在各自的 LANHub 数据目录创建 UTF-8 纯文本文件 `input-follow-lg`，填入本机的标识。设置后重启两端 LANHub。
+
+| 本机 | 默认数据目录 | 文件内容 |
+| --- | --- | --- |
+| Mac | `~/Library/Application Support/LANHub` | `mac` |
+| Windows 便携版 | `%LOCALAPPDATA%\Programs\LANHub` | `windows` |
+| Windows 安装版 | `%LOCALAPPDATA%\LANHub` | `windows` |
+
+自定义目录时，LANHub 和快捷键脚本应使用相同的 `LANHUB_HOME` 绝对路径。请让 LANHub 管理授权文件 `input-share.json`。只有本机标识匹配、授权文件存在且 DDC 命令成功时，脚本才会向本机数据目录原子写入 `input-target`。文件只包含目标名称 `mac` 或 `windows`。
+
+连接就绪后，控制另一台电脑时仍使用上表的快捷键。Mac 键盘按 `Control + Option + Esc`，Windows 键盘按 `Ctrl + Alt + Esc` 可紧急收回本机控制。用显示器摇杆切换不会通知 LANHub。键鼠与画面不一致时，请再次按目标电脑的快捷键。LANHub 停止或断线时，仍可各用各的键鼠独立切换画面。
 
 ## macOS · Apple Silicon
 
@@ -38,6 +52,8 @@
 2026-12-29，LG ULTRAGEAR+，Mac mini M4 经 DP，Windows 11 RTX 3050 Laptop 经 HDMI 1。两台主机分别独立发送 144 和 208，用户观察到 Windows 桌面和 Mac 回切。最终 Windows 独立测试没有 Mac 定时回切。命令行和映射测试通过，Windows 实体键盘快捷键已由用户确认。
 
 - macOS 在仓库根目录运行 `./tests/mac.zsh`，使用模拟命令核对参数并编译快捷键程序。
-- Windows 安装后运行 `.\tests\windows.ps1`，在临时目录内使用模拟程序验证两条命令。测试本身不会切换屏幕。
+- Windows 安装后运行 `.\tests\windows.ps1`，在临时目录内使用模拟程序验证两条命令。
+
+两项测试均使用隔离的 LANHub 目录，验证联动通知和失败处理，不会切换实体显示器。
 
 仓库包含快捷键程序和安装脚本。DDC 实现和 AutoHotkey 由各自上游提供，遵循各自许可。机器配置与二进制不入库。
