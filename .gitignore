@@ -1,0 +1,6 @@
+/tools/
+*.local
+*.exe
+*.zip
+.DS_Store
+*.bak

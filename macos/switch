@@ -1,0 +1,12 @@
+#!/bin/zsh
+cd "${0:a:h}" || exit 1
+[[ -f display.local ]] || cd "${LG_SWITCH_DIR:-$HOME/workspace/LG-Switch}" || exit 1
+id=$(<display.local) || exit 1
+[[ -n "$id" ]] || exit 1
+case "$1" in
+  status) exec ./m1ddc display "$id" get input ;;
+  mac) target=208 ;;
+  windows) target=144 ;;
+  *) exit 2 ;;
+esac
+exec ./m1ddc display "$id" set input-alt "$target"

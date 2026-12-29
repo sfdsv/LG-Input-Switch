@@ -1,0 +1,4 @@
+* text=auto
+macos/* text eol=lf
+windows/*.ahk text eol=crlf
+windows/*.ps1 text eol=crlf
