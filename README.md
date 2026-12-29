@@ -31,11 +31,11 @@
 .\windows\install.ps1 -Display 1 -Startup
 ```
 
-安装器从上游下载并校验 [winddc](https://github.com/choplin/winddc) v2026.06.10 和 [AutoHotkey](https://github.com/AutoHotkey/AutoHotkey) v2.0.36，保存在 tools 下。需要 NVIDIA 显卡直连和可用的 NVAPI。未测试 Intel、AMD、扩展坞或其他 LG 型号。省略 -Startup 可仅启动程序。卸载时在托盘退出脚本，从 shell:startup 移除 LG Input Switch.lnk。
+安装器从上游下载并校验 [winddc](https://github.com/choplin/winddc) v2026.06.10 和 [AutoHotkey](https://github.com/AutoHotkey/AutoHotkey) v2.0.36，保存在 tools 下。需要 NVIDIA 显卡直连和可用的 NVAPI。未测试 Intel、AMD、扩展坞或其他 LG 型号。省略 -Startup 可仅启动程序。Windows 快捷键在后台运行，默认隐藏托盘图标。切换失败时可查看 `windows/errors.local`。要停止监听，在仓库根目录的 PowerShell 执行 `& .\tools\ahk\AutoHotkey64.exe .\windows\lg-switch.ahk stop`。要取消自启动，从 `shell:startup` 移除 `LG Input Switch.lnk`。
 
 ## 验证记录
 
-2026-12-29，LG ULTRAGEAR+，Mac mini M4 经 DP，Windows 11 RTX 3050 Laptop 经 HDMI 1。两台主机分别独立发送 144 和 208，用户观察到 Windows 桌面和 Mac 回切。最终 Windows 独立测试没有 Mac 定时回切。命令行和映射测试通过，实体键盘快捷键需在各自桌面确认。
+2026-12-29，LG ULTRAGEAR+，Mac mini M4 经 DP，Windows 11 RTX 3050 Laptop 经 HDMI 1。两台主机分别独立发送 144 和 208，用户观察到 Windows 桌面和 Mac 回切。最终 Windows 独立测试没有 Mac 定时回切。命令行和映射测试通过，Windows 实体键盘快捷键已由用户确认。
 
 - macOS 在仓库根目录运行 `./tests/mac.zsh`，使用模拟命令核对参数并编译快捷键程序。
 - Windows 安装后运行 `.\tests\windows.ps1`，在临时目录内使用模拟程序验证两条命令。测试本身不会切换屏幕。

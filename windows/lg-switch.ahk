@@ -1,5 +1,6 @@
 #Requires AutoHotkey v2.0
 #SingleInstance Force
+#NoTrayIcon
 #Warn
 
 ; Display numbers are local to each PC. Run install.ps1 -Display N first.
@@ -10,11 +11,13 @@ SwitchLG(value) {
         throw Error("Invalid display.local")
     code := RunWait('"' exe '" --display ' display ' set input-alt ' value, A_ScriptDir, "Hide")
     if code
-        TrayTip("winddc exit code " code, "LG input switch")
+        FileAppend(A_Now " winddc exit code " code "`n", A_ScriptDir "\errors.local")
     return code
 }
 
 if A_Args.Length {
+    if A_Args.Length = 1 && A_Args[1] = "stop"
+        ExitApp(0)
     if A_Args.Length != 1 || (A_Args[1] != "mac" && A_Args[1] != "windows")
         ExitApp(2)
     ExitApp(SwitchLG(A_Args[1] = "mac" ? 208 : 144))
