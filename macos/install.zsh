@@ -15,14 +15,41 @@ if [[ ! -x ./m1ddc ]]; then
   make -C "$tmp/ddc" m1ddc
   cp "$tmp/ddc"/{m1ddc,LICENSE} .
 fi
-displays=$(./m1ddc display list)
-print -r -- "$displays"
-id=${1:-}
-if [[ -z "$id" && -f display.local ]]; then id=$(<display.local); fi
-if [[ -z "$id" || "$displays" != *"($id)"* ]]; then
-  print -u2 'Pass the LG display UUID from the list as the first argument.'
-  exit 1
+source "$src/monitor.zsh"
+if (( ! $# )); then
+  ./m1ddc display list detailed
+  print 'Pass --auto or an LG UUID to bind its serial and enable shortcuts.'
+  exit 0
 fi
+uuid=$1
+shift
+[[ $uuid != --auto ]] || uuid=''
+if [[ -f monitor.local ]]; then
+  read_config || { print -u2 'Invalid monitor.local'; exit 1; }
+elif [[ -f display.local ]]; then
+  print -u2 'Migrating the old DP1/HDMI1 profile. Recalibrate if cables changed.'
+  mac_port=dp1
+  win_port=hdmi1
+fi
+previous=$pin
+if [[ -n $uuid ]]; then
+  [[ $uuid =~ '^[0-9A-Fa-f-]{36}$' ]] || { print -u2 'Invalid UUID'; exit 2; }
+  pin=''
+fi
+record=$(detect_lg "$uuid") || { print -u2 'No unique LG monitor with an EDID serial.'; exit 3; }
+pin=${record%% *}
+if [[ -n $previous && $pin != "$previous" ]]; then mac_port=auto; win_port=auto; fi
+while (( $# )); do
+  [[ $# -ge 2 && $2 == (dp1|hdmi1|hdmi2|auto) ]] || { print -u2 'Invalid LG port'; exit 2; }
+  case $1 in
+    --mac-port) mac_port=$2 ;;
+    --windows-port) win_port=$2 ;;
+    *) print -u2 'Expected --mac-port or --windows-port'; exit 2 ;;
+  esac
+  shift 2
+done
+[[ $mac_port == auto || $mac_port != $win_port ]] || { print -u2 'Conflicting LG ports'; exit 2; }
+print -r -- "LG probe: $record"
 clang -Wall -framework Carbon -framework AppKit "$src/hotkeys.m" -o "$tmp/hotkeys"
 p=$tmp/agent.plist
 plutil -create xml1 "$p"
@@ -33,14 +60,16 @@ plutil -insert WorkingDirectory -string "$dest" "$p"
 plutil -insert RunAtLoad -bool true "$p"
 plutil -insert ProcessType -string Interactive "$p"
 plutil -lint "$p"
-for f in switch Mac-DP.command Windows-HDMI1.command hotkeys.m; do
+for f in switch monitor.zsh display.awk Mac-DP.command Windows-HDMI1.command hotkeys.m; do
   if [[ -f $f && ! -L $f ]]; then
     [[ ! -e $f.bak ]] || exit 1
     mv "$f" "$f.bak"
   fi
   ln -sfn "$src/$f" "$f"
 done
-print -r -- "$id" > display.local
+config=$(mktemp "$dest/.monitor.local.XXXXXXXX")
+print -r -- "$pin $mac_port $win_port" > "$config"
+mv -f "$config" monitor.local
 mv "$tmp/hotkeys" hotkeys
 if [[ -f $plist && ! -e $plist.bak ]]; then cp "$plist" "$plist.bak"; fi
 launchctl bootout "$domain/$label" 2>/dev/null || true

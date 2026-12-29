@@ -1,32 +1,41 @@
 #!/bin/zsh
+setopt extendedglob
+src=${0:A:h}
 cd "${0:a:h}" || exit 1
-[[ -f display.local ]] || cd "${LG_SWITCH_DIR:-$HOME/workspace/LG-Switch}" || exit 1
-id=$(<display.local) || exit 1
-[[ -n "$id" ]] || exit 1
+[[ -x ./m1ddc ]] || cd "${LG_SWITCH_DIR:-$HOME/workspace/LG-Switch}" || exit 1
+source "$src/monitor.zsh" || exit 1
 case "$1" in
-  status) exec ./m1ddc display "$id" get input ;;
-  mac) target=208 ;;
-  windows) target=144 ;;
+  detect)
+    if [[ -e monitor.local || -L monitor.local ]]; then read_config || exit 3; fi
+    detect_lg
+    exit $?
+    ;;
+  refresh) resolve_lg refresh; exit $? ;;
+  mac|windows|status) ;;
   *) exit 2 ;;
 esac
+if [[ ! -e monitor.local && ! -L monitor.local && ! -e monitor.zsh && -f display.local ]]; then
+  # A running installation may still link to this file until its next upgrade.
+  id=$(<display.local) || exit 1
+  [[ -n "$id" ]] || exit 1
+  case "$1" in
+    status) exec ./m1ddc display "$id" get input ;;
+    mac) target=208 ;;
+    windows) target=144 ;;
+  esac
+  linked=yes
+else
+  resolve_lg "$1" || exit $?
+fi
 ./m1ddc display "$id" set input-alt "$target" || exit $?
 
-# Only notify an explicitly linked LANHub profile, after a successful DDC write.
+# Only notify an explicitly linked LANHub profile after a successful DDC write.
 notify_lanhub() {
-  setopt localoptions extendedglob
-  local profile="${LANHUB_HOME:-$HOME/Library/Application Support/LANHub}" tmp
-  [[ "$profile" == /* && -d "$profile" && -O "$profile" && ! -L "$profile" ]] || return
-  [[ $(/usr/bin/stat -f %Lp "$profile") == 700 ]] || return
-  local marker="$profile/input-follow-lg" grant="$profile/input-share.json" out="$profile/input-target"
-  [[ -f "$marker" && ! -L "$marker" && -f "$grant" && ! -L "$grant" ]] || return
-  [[ $(/usr/bin/stat -f %z "$marker") -le 64 && "$(<"$marker")" == [[:space:]]#mac[[:space:]]# ]] || return
-  [[ ! -L "$out" && ( ! -e "$out" || -f "$out" ) ]] || return
-  tmp=$(/usr/bin/mktemp "$profile/.input-target.XXXXXXXX") || return
-  {
-    print -rn -- "$1" > "$tmp" && /bin/mv -f "$tmp" "$out"
-  } always {
-    [[ ! -e "$tmp" ]] || /bin/unlink "$tmp"
-  }
+  [[ $linked == yes ]] && trusted_home || return
+  local grant="$profile/input-share.json"
+  [[ -f "$grant" && ! -L "$grant" ]] || return
+  [[ "$(control_line input-follow-lg)" == [[:space:]]#mac[[:space:]]# ]] || return
+  write_control input-target "$1"
 }
 notify_lanhub "$1" 2>/dev/null
 exit 0
